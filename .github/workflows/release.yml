@@ -1,0 +1,71 @@
+# Publishes a version when its tag is pushed, see RELEASING.md. Run by hand, does
+# the same checks and publishes nothing.
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - name: Check the tag
+      if: github.ref_type == 'tag'
+      env:
+        TAG: ${{ github.ref_name }}
+      run: |
+        # checkout can replace an annotated tag by its commit
+        git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+        [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] || { echo "Error: $TAG is not annotated: git tag -a"; exit 1; }
+        git merge-base --is-ancestor "refs/tags/$TAG" origin/master || { echo "Error: $TAG is not on master"; exit 1; }
+    - name: Check the version
+      env:
+        TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      run: |
+        tag=${TAG:-v$(sed -nE 's/^project\(popl VERSION ([0-9.]+) .*/\1/p' CMakeLists.txt)}
+        .github/scripts/check-version "$tag" > changes.md
+        { echo "# popl ${tag#v}"; cat changes.md; } >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  docs:
+    uses: ./.github/workflows/docs.yml
+
+  release:
+    needs: [ check, test, docs ]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v7
+    - name: Create the release page
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        .github/scripts/check-version "$TAG" > changes.md
+        gh release create "$TAG" include/popl.hpp --verify-tag --title "popl ${TAG#v}" --notes-file changes.md
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+    # The pages built by the job docs
+    - uses: actions/deploy-pages@v5
+      id: deploy

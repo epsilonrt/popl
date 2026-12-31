@@ -4,6 +4,7 @@ Program Options Parser Library
 
 [![Release](https://img.shields.io/github/v/release/epsilonrt/popl)](https://github.com/epsilonrt/popl/releases)
 [![CI](https://github.com/epsilonrt/popl/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/epsilonrt/popl/actions/workflows/ci.yml)
+[![Documentation](https://img.shields.io/badge/documentation-online-blue)](https://epsilonrt.github.io/popl/)
 [![License](https://img.shields.io/github/license/epsilonrt/popl)](https://github.com/epsilonrt/popl/blob/master/LICENSE)
 
 > This is a maintained fork of [badaix/popl](https://github.com/badaix/popl), written by Johannes Pohl and without changes since 2021. Bug reports and pull requests are [welcome here](CONTRIBUTING.md). If you use the original, see [how to move from 1.3.0](#from-130-to-140).
@@ -32,7 +33,7 @@ With CMake, you can also use popl as a git submodule:
 
 ```bash
 git submodule add https://github.com/epsilonrt/popl.git 3rdparty/popl
-git -C 3rdparty/popl checkout v1.4.0
+git -C 3rdparty/popl checkout v1.4.1
 ```
 
 ```cmake
@@ -46,7 +47,7 @@ or let CMake (3.14 or later) download it:
 include(FetchContent)
 FetchContent_Declare(popl
   GIT_REPOSITORY https://github.com/epsilonrt/popl.git
-  GIT_TAG v1.4.0)
+  GIT_TAG v1.4.1)
 FetchContent_MakeAvailable(popl)
 target_link_libraries(my_program PRIVATE popl::popl)
 ```

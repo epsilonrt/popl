@@ -1,0 +1,26 @@
+#!/bin/bash
+# Check that every file has the version of a tag, and print its changes:
+# check-version vX.Y.Z
+set -euo pipefail
+tag=${1:-}
+[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Error: '$tag' is not vX.Y.Z" >&2; exit 1; }
+version=${tag#v} failed=0
+cd "$(dirname "$0")/../.."
+
+# check name found: every version found must be the one of the tag
+check() {
+  if [ "$(sort -u <<<"$2")" != "$version" ]; then
+    echo "Error: $1: '$(paste -sd' ' <<<"$2")' instead of $version" >&2; failed=1
+  fi
+}
+v='([0-9.]+)'
+check 'popl.hpp, first comment' "$(sed -nE "s/^ +version $v\$/\1/p" include/popl.hpp)"
+check 'popl.hpp, POPL_VERSION' "$(sed -nE "s/^#define POPL_VERSION \"$v\"\$/\1/p" include/popl.hpp)"
+check 'CMakeLists.txt' "$(sed -nE "s/^project\(popl VERSION $v .*/\1/p" CMakeLists.txt)"
+check 'README.md, installation' "$(sed -nE "s/.*(checkout|GIT_TAG) v$v.*/\2/p" README.md)"
+check 'CHANGELOG.md, first title' "$(sed -n 's/^## //p' CHANGELOG.md | head -n 1)"
+[ $failed = 0 ] || exit 1
+
+changes=$(awk '/^## / { n++; next } n == 1' CHANGELOG.md | sed '/./,$!d')
+[ -n "$changes" ] || { echo "Error: no changes for $version in CHANGELOG.md" >&2; exit 1; }
+echo "$changes"
