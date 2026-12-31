@@ -1,0 +1,7 @@
+includedir=${pcfiledir}/@POPL_PC_INCLUDEDIR@
+
+Name: popl
+Description: Header-only C++11 command line options parser
+URL: https://github.com/epsilonrt/popl
+Version: @PROJECT_VERSION@
+Cflags: -I${includedir}

@@ -51,6 +51,20 @@ FetchContent_MakeAvailable(popl)
 target_link_libraries(my_program PRIVATE popl::popl)
 ```
 
+Since version 1.4.1, popl can also be installed on the system:
+
+```bash
+cmake -S . -B build -DPOPL_BUILD_EXAMPLE=OFF -DPOPL_BUILD_TESTS=OFF
+sudo cmake --install build
+```
+
+and then found by CMake, with the same target `popl::popl`, or by pkg-config, with the name `popl`:
+
+```cmake
+find_package(popl 1.4 CONFIG REQUIRED)
+target_link_libraries(my_program PRIVATE popl::popl)
+```
+
 The packages named `popl` of Linux distributions and of Conan may still be the original, 1.3.0 or earlier.
 
 ### From 1.3.0 to 1.4.0
