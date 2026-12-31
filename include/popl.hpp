@@ -3,11 +3,13 @@
     (  _ \ /  \(  _ \(  )
      ) __/(  O )) __// (_/\
     (__)   \__/(__)  \____/
-    version 1.3.0
-    https://github.com/badaix/popl
+    version 1.4.0
+    https://github.com/epsilonrt/popl
+    (maintained fork of https://github.com/badaix/popl)
 
     This file is part of popl (program options parser lib)
     Copyright (C) 2015-2021 Johannes Pohl
+    Copyright (C) 2026 Pascal JEAN
 
     This software may be modified and distributed under the terms
     of the MIT license.  See the LICENSE file for details.
@@ -25,23 +27,26 @@
 #endif // NOMINMAX
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <limits>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
-#ifdef WINDOWS
-#include <cctype>
-#endif
 
 
 namespace popl
 {
 
-#define POPL_VERSION "1.3.0"
+#define POPL_VERSION "1.4.0"
 
 
 /// Option's argument type
@@ -65,7 +70,7 @@ enum class Argument
  * required: Option must be set on the command line. Otherwise an exception will be thrown
  * optional: Option must not be set. Default attribute.
  * advanced: Option is advanced and will only show up in the advanced help message
- * expoert:  Option is expert and will only show up in the expert help message
+ * expert:   Option is expert and will only show up in the expert help message
  */
 enum class Attribute
 {
@@ -90,6 +95,129 @@ enum class OptionName
     short_name,
     long_name
 };
+
+
+namespace detail
+{
+
+/// Integers, that are neither booleans nor characters. int8_t and uint8_t are integers.
+template <typename T>
+struct is_integer : std::integral_constant<bool, std::is_integral<T>::value && !std::is_same<T, bool>::value && !std::is_same<T, char>::value &&
+                                                     !std::is_same<T, wchar_t>::value && !std::is_same<T, char16_t>::value && !std::is_same<T, char32_t>::value>
+{
+};
+
+
+enum class ReadResult
+{
+    ok,
+    invalid,
+    too_many
+};
+
+
+/// Read an integer: decimal, or hexadecimal with the prefix 0x. A leading 0 does not mean octal.
+/// The values that T cannot hold are refused.
+template <typename T>
+inline typename std::enable_if<is_integer<T>::value, ReadResult>::type read(const std::string& str, T& value)
+{
+    auto is_space = [](char c) { return (c == ' ') || ((c >= '\t') && (c <= '\r')); };
+    size_t pos = 0;
+    size_t end = str.size();
+    while ((pos < end) && is_space(str[pos]))
+        ++pos;
+    while ((end > pos) && is_space(str[end - 1]))
+        --end;
+
+    bool negative = false;
+    if ((pos < end) && ((str[pos] == '-') || (str[pos] == '+')))
+        negative = (str[pos++] == '-');
+
+    unsigned base = 10;
+    if ((end - pos > 2) && (str[pos] == '0') && ((str[pos + 1] == 'x') || (str[pos + 1] == 'X')))
+    {
+        base = 16;
+        pos += 2;
+    }
+    if (pos == end)
+        return ReadResult::invalid;
+
+    unsigned long long limit = static_cast<unsigned long long>((std::numeric_limits<T>::max)());
+    if (negative)
+        limit = std::is_signed<T>::value ? limit + 1 : 0;
+
+    unsigned long long number = 0;
+    for (; pos < end; ++pos)
+    {
+        const char c = str[pos];
+        unsigned digit;
+        if ((c >= '0') && (c <= '9'))
+            digit = static_cast<unsigned>(c - '0');
+        else if ((base == 16) && (c >= 'a') && (c <= 'f'))
+            digit = static_cast<unsigned>(c - 'a') + 10;
+        else if ((base == 16) && (c >= 'A') && (c <= 'F'))
+            digit = static_cast<unsigned>(c - 'A') + 10;
+        else
+            return is_space(c) ? ReadResult::too_many : ReadResult::invalid;
+        if ((digit > limit) || (number > (limit - digit) / base))
+            return ReadResult::invalid;
+        number = number * base + digit;
+    }
+
+    if (negative && (number > 0))
+        value = static_cast<T>(-static_cast<long long>(number - 1) - 1);
+    else
+        value = static_cast<T>(number);
+    return ReadResult::ok;
+}
+
+
+/// Read a value of another type with its operator>>, whatever the locale of the program is
+template <typename T>
+inline typename std::enable_if<!is_integer<T>::value, ReadResult>::type read(const std::string& str, T& value)
+{
+    std::istringstream is(str);
+    is.imbue(std::locale::classic());
+    if (!(is >> value))
+        return ReadResult::invalid;
+    if (!is.eof())
+        is >> std::ws;
+    if (is.eof())
+        return ReadResult::ok;
+    T next{};
+    return (is >> next) ? ReadResult::too_many : ReadResult::invalid;
+}
+
+
+template <typename T>
+inline typename std::enable_if<is_integer<T>::value>::type write(std::ostream& out, const T& value)
+{
+    out << +value; // not a character for int8_t and uint8_t
+}
+
+
+template <typename T>
+inline typename std::enable_if<!is_integer<T>::value>::type write(std::ostream& out, const T& value)
+{
+    out << value;
+}
+
+
+/// Convert the text of a boolean
+/// @return false if it is not a boolean
+inline bool read_bool(std::string str, bool& value)
+{
+    std::transform(str.begin(), str.end(), str.begin(), [](char c) { return ((c >= 'A') && (c <= 'Z')) ? static_cast<char>(c - 'A' + 'a') : c; });
+    if ((str == "1") || (str == "true") || (str == "yes") || (str == "on"))
+        value = true;
+    else if ((str == "0") || (str == "false") || (str == "no") || (str == "off"))
+        value = false;
+    else
+        return false;
+    return true;
+}
+
+} // namespace detail
 
 
 /// Abstract Base class for Options
@@ -173,6 +301,13 @@ protected:
     /// @param what_name short or long option name
     /// @param value the value as given on command line
     virtual void parse(OptionName what_name, const char* value) = 0;
+
+    /// Parse the value given to the option in an ini file
+    /// @param value the text after the '='
+    virtual void parse_ini(const char* value)
+    {
+        parse(OptionName::long_name, value);
+    }
 
     /// Clear the internal data structure
     virtual void clear() = 0;
@@ -265,6 +400,8 @@ protected:
  * If set, an argument is optional
  * -without argument it carries the implicit default value
  * -with argument it carries the explicit value
+ * The argument is part of the same command line argument: "-i5" or "--int=5". In "-i 5" or
+ * "--int 5", 5 is a non option argument, since the option may be used without argument.
  */
 template <class T>
 class Implicit : public Value<T>
@@ -296,6 +433,7 @@ public:
 
 protected:
     void parse(OptionName what_name, const char* value) override;
+    void parse_ini(const char* value) override;
 };
 
 
@@ -333,13 +471,26 @@ public:
     std::shared_ptr<T> add(Ts&&... params);
 
     /// Parse an ini file into the added Options
+    /// The keys without option, and the lines without '=', are added to unknown_options()
     /// @param ini_filename full path of the ini file
-    void parse(const std::string& ini_filename);
+    /// @return false if the file cannot be read
+    bool parse(const std::string& ini_filename);
 
     /// Parse the command line into the added Options
+    /// The previous results are kept, see reset()
     /// @param argc command line argument count
     /// @param argv command line arguments
-    void parse(int argc, const char* const argv[]);
+    /// @param start_index index of the first argument to parse
+    void parse(int argc, const char* const argv[], int start_index = 1);
+
+    /// Refuse the unknown options: parse() throws an invalid_option exception, instead of
+    /// adding them to unknown_options()
+    /// @param strict true to refuse them, false by default
+    void set_strict(bool strict = true);
+
+    /// Check if the unknown options are refused
+    /// @return true if they are
+    bool strict() const;
 
     /// Delete all parsed options
     void reset();
@@ -368,15 +519,25 @@ public:
     /// @return vector to "stand-alone" command line arguments
     const std::vector<std::string>& unknown_options() const;
 
+    /// Check if an Option is set by its long name
+    /// @param long_name the Option's long name
+    /// @return true if set at least once, false if not or if there is no such option
+    bool is_set(const std::string& long_name) const;
+
+    /// Check if an Option is set by its short name
+    /// @param short_name the Option's short name
+    /// @return true if set at least once, false if not or if there is no such option
+    bool is_set(char short_name) const;
+
     /// Get an Option by it's long name
     /// @param the Option's long name
-    /// @return a pointer of type "Value, Switch, Implicit" to the Option or nullptr
+    /// @return a pointer of type "Value, Switch, Implicit" to the Option. Throws std::invalid_argument if there is none
     template <typename T>
     std::shared_ptr<T> get_option(const std::string& long_name) const;
 
     /// Get an Option by it's short name
     /// @param the Option's short name
-    /// @return a pointer of type "Value, Switch, Implicit" to the Option or nullptr
+    /// @return a pointer of type "Value, Switch, Implicit" to the Option. Throws std::invalid_argument if there is none
     template <typename T>
     std::shared_ptr<T> get_option(char short_name) const;
 
@@ -385,13 +546,19 @@ protected:
     std::string description_;
     std::vector<std::string> non_option_args_;
     std::vector<std::string> unknown_options_;
+    bool strict_ = false;
 
+    void add_unknown(const std::string& arg, const std::string& name, OptionName what_name);
     Option_ptr find_option(const std::string& long_name) const;
     Option_ptr find_option(char short_name) const;
 };
 
 
 
+/// Exception thrown by OptionParser::parse
+/**
+ * option() is only valid as long as the OptionParser exists, and is nullptr for an unknown option
+ */
 class invalid_option : public std::invalid_argument
 {
 public:
@@ -400,7 +567,8 @@ public:
         missing_argument,
         invalid_argument,
         too_many_arguments,
-        missing_option
+        missing_option,
+        unknown_option
     };
 
     invalid_option(const Option* option, invalid_option::Error error, OptionName what_name, std::string value, const std::string& text)
@@ -502,6 +670,7 @@ public:
 
 private:
     std::string to_string(Option_ptr option) const;
+    static std::string escape(const std::string& text);
 };
 
 
@@ -696,7 +865,10 @@ inline bool Value<T>::get_default(std::ostream& out) const
 {
     if (!has_default())
         return false;
-    out << *this->default_;
+    std::ostringstream text;
+    text.imbue(std::locale::classic());
+    detail::write(text, *this->default_);
+    out << text.str();
     return true;
 }
 
@@ -711,18 +883,24 @@ inline Argument Value<T>::argument_type() const
 template <>
 inline void Value<std::string>::parse(OptionName what_name, const char* value)
 {
-    if (strlen(value) == 0)
-        throw invalid_option(this, invalid_option::Error::missing_argument, what_name, value, "missing argument for " + name(what_name, true));
+    if ((value == nullptr) || (*value == '\0'))
+        throw invalid_option(this, invalid_option::Error::missing_argument, what_name, "", "missing argument for " + name(what_name, true));
 
     add_value(value);
 }
 
 
 template <>
-inline void Value<bool>::parse(OptionName /*what_name*/, const char* value)
+inline void Value<bool>::parse(OptionName what_name, const char* value)
 {
-    bool val =
-        ((value != nullptr) && ((strcmp(value, "1") == 0) || (strcmp(value, "true") == 0) || (strcmp(value, "True") == 0) || (strcmp(value, "TRUE") == 0)));
+    const std::string strValue(value != nullptr ? value : "");
+    if (strValue.empty())
+        throw invalid_option(this, invalid_option::Error::missing_argument, what_name, "", "missing argument for " + name(what_name, true));
+
+    bool val = false;
+    if (!detail::read_bool(strValue, val))
+        throw invalid_option(this, invalid_option::Error::invalid_argument, what_name, strValue,
+                             "invalid argument for " + name(what_name, true) + ": '" + strValue + "'");
     add_value(val);
 }
 
@@ -730,33 +908,19 @@ inline void Value<bool>::parse(OptionName /*what_name*/, const char* value)
 template <class T>
 inline void Value<T>::parse(OptionName what_name, const char* value)
 {
-    T parsed_value;
-    std::string strValue;
-    if (value != nullptr)
-        strValue = value;
-
-    std::istringstream is(strValue);
-    int valuesRead = 0;
-    while (is.good())
-    {
-        if (is.peek() != EOF)
-            is >> parsed_value;
-        else
-            break;
-
-        valuesRead++;
-    }
-
-    if (is.fail())
-        throw invalid_option(this, invalid_option::Error::invalid_argument, what_name, value,
-                             "invalid argument for " + name(what_name, true) + ": '" + strValue + "'");
-
-    if (valuesRead > 1)
-        throw invalid_option(this, invalid_option::Error::too_many_arguments, what_name, value,
-                             "too many arguments for " + name(what_name, true) + ": '" + strValue + "'");
-
+    const std::string strValue(value != nullptr ? value : "");
     if (strValue.empty())
         throw invalid_option(this, invalid_option::Error::missing_argument, what_name, "", "missing argument for " + name(what_name, true));
+
+    T parsed_value{};
+    const auto result = detail::read(strValue, parsed_value);
+    if (result == detail::ReadResult::invalid)
+        throw invalid_option(this, invalid_option::Error::invalid_argument, what_name, strValue,
+                             "invalid argument for " + name(what_name, true) + ": '" + strValue + "'");
+
+    if (result == detail::ReadResult::too_many)
+        throw invalid_option(this, invalid_option::Error::too_many_arguments, what_name, strValue,
+                             "too many arguments for " + name(what_name, true) + ": '" + strValue + "'");
 
     this->add_value(parsed_value);
 }
@@ -833,6 +997,19 @@ inline void Switch::parse(OptionName /*what_name*/, const char* /*value*/)
 }
 
 
+inline void Switch::parse_ini(const char* value)
+{
+    // "help = false" does not set the switch
+    const std::string strValue(value != nullptr ? value : "");
+    bool val = true;
+    if (!strValue.empty() && !detail::read_bool(strValue, val))
+        throw invalid_option(this, invalid_option::Error::invalid_argument, OptionName::long_name, strValue,
+                             "invalid argument for " + name(OptionName::long_name, true) + ": '" + strValue + "'");
+    if (val)
+        add_value(true);
+}
+
+
 inline Argument Switch::argument_type() const
 {
     return Argument::no;
@@ -899,6 +1076,9 @@ inline const std::vector<std::string>& OptionParser::unknown_options() const
 
 inline Option_ptr OptionParser::find_option(const std::string& long_name) const
 {
+    if (long_name.empty())
+        return nullptr; // an option with only a short name
+
     for (const auto& option : options_)
         if (option->long_name() == long_name)
             return option;
@@ -908,6 +1088,9 @@ inline Option_ptr OptionParser::find_option(const std::string& long_name) const
 
 inline Option_ptr OptionParser::find_option(char short_name) const
 {
+    if (short_name == 0)
+        return nullptr; // an option with only a long name
+
     for (const auto& option : options_)
         if (option->short_name() == short_name)
             return option;
@@ -940,14 +1123,50 @@ inline std::shared_ptr<T> OptionParser::get_option(char short_name) const
     return result;
 }
 
-inline void OptionParser::parse(const std::string& ini_filename)
+inline bool OptionParser::is_set(const std::string& long_name) const
+{
+    const Option_ptr option = find_option(long_name);
+    return option && option->is_set();
+}
+
+
+inline bool OptionParser::is_set(char short_name) const
+{
+    const Option_ptr option = find_option(short_name);
+    return option && option->is_set();
+}
+
+
+inline void OptionParser::set_strict(bool strict)
+{
+    strict_ = strict;
+}
+
+
+inline bool OptionParser::strict() const
+{
+    return strict_;
+}
+
+
+inline void OptionParser::add_unknown(const std::string& arg, const std::string& name, OptionName what_name)
+{
+    if (strict_)
+        throw invalid_option(nullptr, invalid_option::Error::unknown_option, what_name, name, "unknown option: '" + name + "'");
+    unknown_options_.push_back(arg);
+}
+
+
+inline bool OptionParser::parse(const std::string& ini_filename)
 {
     std::ifstream file(ini_filename.c_str());
+    if (!file.is_open())
+        return false;
     std::string line;
 
     auto trim = [](std::string& s) {
-        s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](int ch) { return !std::isspace(ch); }));
-        s.erase(std::find_if(s.rbegin(), s.rend(), [](int ch) { return !std::isspace(ch); }).base(), s.end());
+        s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](char ch) { return std::isspace(static_cast<unsigned char>(ch)) == 0; }));
+        s.erase(std::find_if(s.rbegin(), s.rend(), [](char ch) { return std::isspace(static_cast<unsigned char>(ch)) == 0; }).base(), s.end());
         return s;
     };
 
@@ -979,7 +1198,10 @@ inline void OptionParser::parse(const std::string& ini_filename)
         }
         auto key_value = split(line);
         if (key_value.first.empty())
+        {
+            add_unknown(line, line, OptionName::unspecified);
             continue;
+        }
 
         std::string key = section.empty() ? key_value.first : section + "." + key_value.first;
         Option_ptr option = find_option(key);
@@ -987,15 +1209,16 @@ inline void OptionParser::parse(const std::string& ini_filename)
             option = nullptr;
 
         if (option)
-            option->parse(OptionName::long_name, key_value.second.c_str());
+            option->parse_ini(key_value.second.c_str());
         else
-            unknown_options_.push_back(key);
+            add_unknown(key, key, OptionName::long_name);
     }
+    return !file.bad();
 }
 
-inline void OptionParser::parse(int argc, const char* const argv[])
+inline void OptionParser::parse(int argc, const char* const argv[], int start_index)
 {
-    for (int n = 1; n < argc; ++n)
+    for (int n = start_index; n < argc; ++n)
     {
         const std::string arg(argv[n]);
         if (arg == "--")
@@ -1003,6 +1226,7 @@ inline void OptionParser::parse(int argc, const char* const argv[])
             /// from here on only non opt args
             for (int m = n + 1; m < argc; ++m)
                 non_option_args_.emplace_back(argv[m]);
+            break;
         }
         else if (arg.find("--") == 0)
         {
@@ -1023,12 +1247,12 @@ inline void OptionParser::parse(int argc, const char* const argv[])
             {
                 if (option->argument_type() == Argument::no)
                 {
-                    if (!optarg.empty())
+                    if (equalIdx != std::string::npos)
                         option = nullptr;
                 }
                 else if (option->argument_type() == Argument::required)
                 {
-                    if (optarg.empty() && n < argc - 1)
+                    if ((equalIdx == std::string::npos) && (n < argc - 1))
                         optarg = argv[++n];
                 }
             }
@@ -1036,9 +1260,9 @@ inline void OptionParser::parse(int argc, const char* const argv[])
             if (option)
                 option->parse(OptionName::long_name, optarg.c_str());
             else
-                unknown_options_.push_back(arg);
+                add_unknown(arg, arg, OptionName::long_name);
         }
-        else if (arg.find('-') == 0)
+        else if ((arg.size() > 1) && (arg[0] == '-'))
         {
             /// short option arg
             std::string opt = arg.substr(1);
@@ -1073,7 +1297,11 @@ inline void OptionParser::parse(int argc, const char* const argv[])
                 if (option)
                     option->parse(OptionName::short_name, optarg.c_str());
                 else
+                {
+                    if (strict_)
+                        add_unknown(arg, std::string("-") + c, OptionName::short_name);
                     unknown = true;
+                }
             }
             if (unknown)
                 unknown_options_.push_back(arg);
@@ -1160,7 +1388,7 @@ inline std::string ConsoleOptionPrinter::print(const Attribute& max_attribute) c
         return "";
 
     if (max_attribute < Attribute::optional)
-        throw std::invalid_argument("attribute must be 'optional', 'advanced', or 'default'");
+        throw std::invalid_argument("attribute must be 'optional', 'advanced', or 'expert'");
 
     std::stringstream s;
     if (!option_parser_->description().empty())
@@ -1171,7 +1399,8 @@ inline std::string ConsoleOptionPrinter::print(const Attribute& max_attribute) c
     //	const size_t descriptionRightMargin(80);
 
     for (const auto& option : option_parser_->options())
-        optionRightMargin = std::max(optionRightMargin, to_string(option).size() + 2);
+        if ((option->attribute() > Attribute::hidden) && (option->attribute() <= max_attribute))
+            optionRightMargin = std::max(optionRightMargin, to_string(option).size() + 2);
     optionRightMargin = std::min(maxDescriptionLeftMargin - 2, optionRightMargin);
 
     for (const auto& option : option_parser_->options())
@@ -1210,6 +1439,26 @@ inline std::string ConsoleOptionPrinter::print(const Attribute& max_attribute) c
 
 inline GroffOptionPrinter::GroffOptionPrinter(const OptionParser* option_parser) : OptionPrinter(option_parser)
 {
+}
+
+
+inline std::string GroffOptionPrinter::escape(const std::string& text)
+{
+    std::string result;
+    bool line_start = true;
+    for (char c : text)
+    {
+        if (line_start && ((c == '.') || (c == '\'')))
+            result += "\\&"; // not a request
+        if (c == '\\')
+            result += "\\e";
+        else if (c == '-')
+            result += "\\-";
+        else
+            result += c;
+        line_start = (c == '\n');
+    }
+    return result;
 }
 
 
@@ -1252,19 +1501,19 @@ inline std::string GroffOptionPrinter::print(const Attribute& max_attribute) con
         return "";
 
     if (max_attribute < Attribute::optional)
-        throw std::invalid_argument("attribute must be 'optional', 'advanced', or 'default'");
+        throw std::invalid_argument("attribute must be 'optional', 'advanced', or 'expert'");
 
     std::stringstream s;
     if (!option_parser_->description().empty())
-        s << ".SS " << option_parser_->description() << ":\n";
+        s << ".SS " << escape(option_parser_->description()) << ":\n";
 
     for (const auto& option : option_parser_->options())
     {
         if ((option->attribute() <= Attribute::hidden) || (option->attribute() > max_attribute))
             continue;
-        s << ".TP\n\\fB" << to_string(option) << "\\fR\n";
+        s << ".TP\n\\fB" << escape(to_string(option)) << "\\fR\n";
         if (!option->description().empty())
-            s << option->description() << "\n";
+            s << escape(option->description()) << "\n";
     }
 
     return s.str();
@@ -1280,7 +1529,7 @@ inline BashCompletionOptionPrinter::BashCompletionOptionPrinter(const OptionPars
 }
 
 
-inline std::string BashCompletionOptionPrinter::print(const Attribute& /*max_attribute*/) const
+inline std::string BashCompletionOptionPrinter::print(const Attribute& max_attribute) const
 {
     if (option_parser_ == nullptr)
         return "";
@@ -1296,7 +1545,7 @@ inline std::string BashCompletionOptionPrinter::print(const Attribute& /*max_att
 
     for (const auto& option : option_parser_->options())
     {
-        if (option->attribute() > Attribute::hidden)
+        if ((option->attribute() > Attribute::hidden) && (option->attribute() <= max_attribute))
         {
             if (option->short_name() != 0)
                 s << "-" << option->short_name() << " ";

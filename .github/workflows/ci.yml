@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell || 'bash' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux GCC C++11, os: ubuntu-latest, flags: -DCMAKE_CXX_COMPILER=g++ }
+          - { name: Linux Clang C++17 with sanitizers, os: ubuntu-latest, flags: -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_CXX_STANDARD=17, cxxflags: '-fsanitize=address,undefined -fno-sanitize-recover=all' }
+          - { name: macOS, os: macos-latest }
+          - { name: Windows MSVC, os: windows-latest }
+          - { name: Windows MinGW, os: windows-latest, shell: 'msys2 {0}', flags: -G Ninja }
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: msys2/setup-msys2@v2
+      if: matrix.name == 'Windows MinGW'
+      with:
+        msystem: UCRT64
+        install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+    - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug ${{ matrix.flags }}
+      env:
+        CXXFLAGS: ${{ matrix.cxxflags }}
+    - run: cmake --build build --config Debug --parallel 3
+    - run: ctest --test-dir build -C Debug --output-on-failure

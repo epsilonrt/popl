@@ -2,9 +2,10 @@
 
 Program Options Parser Library
 
-[![Github Releases](https://img.shields.io/github/release/badaix/popl.svg)](https://github.com/badaix/popl/releases)
-[![Build Status](https://travis-ci.org/badaix/popl.svg?branch=master)](https://travis-ci.org/badaix/popl)
-[![Language grade: C/C++](https://img.shields.io/lgtm/grade/cpp/g/badaix/popl.svg)](https://lgtm.com/projects/g/badaix/popl/context:cpp)  
+[![Release](https://img.shields.io/github/v/release/epsilonrt/popl)](https://github.com/epsilonrt/popl/releases)
+[![CI](https://github.com/epsilonrt/popl/actions/workflows/ci.yml/badge.svg)](https://github.com/epsilonrt/popl/actions/workflows/ci.yml)
+
+> This is a maintained fork of [badaix/popl](https://github.com/badaix/popl), written by Johannes Pohl and without changes since 2021. Bug reports and pull requests are welcome here. See the [changes](CHANGELOG.md) since version 1.3.0.
 
 popl is a C++ command line arguments parser that supports the same set of options as GNU's `getopt` and thus closely follows the POSIX guidelines for the command-line options of a program.
 
@@ -21,6 +22,15 @@ popl is a C++ command line arguments parser that supports the same set of option
   * [Groff](https://www.gnu.org/software/groff/) formatted help message for use in man pages
   * Script snippets for use in [bash completion](https://debian-administration.org/article/316/An_introduction_to_bash_completion_part_1) scripts
 * Easy to use: no strange braces syntax, but for each command line option one typesafe object
+
+## Installation
+
+Copy `include/popl.hpp` to your project, or use CMake with popl as a submodule:
+
+```cmake
+add_subdirectory(3rdparty/popl)
+target_link_libraries(my_program PRIVATE popl::popl)
+```
 
 ## Howto
 
@@ -61,6 +71,22 @@ if (string_option->is_set())
 		cout << "string_option #" << n << " - value: " << string_option->value(n) << "\n";
 }
 ```
+
+### Optional arguments
+
+The argument of an `Implicit<T>` option must be joined to it: `-m5` or `--implicit=5`. In `-m 5`, the option takes its implicit value and `5` is a non-option argument, as with `getopt`.
+
+### Integers
+
+Integers are decimal, or hexadecimal with the prefix `0x`. A value that the type cannot hold is refused, such as `-5` for an `unsigned` or `256` for a `uint8_t`.
+
+### Unknown options
+
+By default, they are added to `op.unknown_options()`. With `op.set_strict()`, `parse` throws an `invalid_option` exception that names the wrong option.
+
+### Several calls to parse
+
+The results of the previous calls are kept, for example to read an ini file first, then the command line. Call `op.reset()` to forget them. For a program with commands, `op.parse(argc, argv, 2)` starts after the name of the command.
 
 ### Default values
 
