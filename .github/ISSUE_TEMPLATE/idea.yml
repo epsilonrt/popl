@@ -1,0 +1,16 @@
+name: Idea
+description: Propose a change or a new function
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: The need first, for example the command line your program should accept
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: If you have one, how it could look in the code

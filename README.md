@@ -2,10 +2,11 @@
 
 Program Options Parser Library
 
-[![Release](https://img.shields.io/github/v/release/epsilonrt/popl)](https://github.com/epsilonrt/popl/releases)
-[![CI](https://github.com/epsilonrt/popl/actions/workflows/ci.yml/badge.svg)](https://github.com/epsilonrt/popl/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/tag/epsilonrt/popl?sort=semver&label=version)](CHANGELOG.md)
+[![CI](https://github.com/epsilonrt/popl/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/epsilonrt/popl/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/epsilonrt/popl)](LICENSE)
 
-> This is a maintained fork of [badaix/popl](https://github.com/badaix/popl), written by Johannes Pohl and without changes since 2021. Bug reports and pull requests are welcome here. See the [changes](CHANGELOG.md) since version 1.3.0.
+> This is a maintained fork of [badaix/popl](https://github.com/badaix/popl), written by Johannes Pohl and without changes since 2021. Bug reports and pull requests are [welcome here](CONTRIBUTING.md). If you use the original, see [how to move from 1.3.0](#from-130-to-140).
 
 popl is a C++ command line arguments parser that supports the same set of options as GNU's `getopt` and thus closely follows the POSIX guidelines for the command-line options of a program.
 
@@ -25,12 +26,44 @@ popl is a C++ command line arguments parser that supports the same set of option
 
 ## Installation
 
-Copy `include/popl.hpp` to your project, or use CMake with popl as a submodule:
+popl is a single file: copy [`include/popl.hpp`](include/popl.hpp) to your project, and include it.
+
+With CMake, you can also use popl as a git submodule:
+
+```bash
+git submodule add https://github.com/epsilonrt/popl.git 3rdparty/popl
+git -C 3rdparty/popl checkout v1.4.0
+```
 
 ```cmake
 add_subdirectory(3rdparty/popl)
 target_link_libraries(my_program PRIVATE popl::popl)
 ```
+
+or let CMake (3.14 or later) download it:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(popl
+  GIT_REPOSITORY https://github.com/epsilonrt/popl.git
+  GIT_TAG v1.4.0)
+FetchContent_MakeAvailable(popl)
+target_link_libraries(my_program PRIVATE popl::popl)
+```
+
+The packages named `popl` of Linux distributions and of Conan may still be the original, 1.3.0 or earlier.
+
+### From 1.3.0 to 1.4.0
+
+Replace `popl.hpp`: your program compiles without change. Its behaviour changes where 1.3.0 was wrong. Check these points:
+
+* **Values now refused**, with an `invalid_option` exception: a negative number for an unsigned integer, a text that is not a boolean for `Value<bool>`, and `--name=` without a value.
+* **`Value<uint8_t>` and `Value<int8_t>`** read a number, no longer a character.
+* **Non-option arguments**: those after `--` are no longer duplicated, and `-` alone is one of them.
+* **Ini files**: `switch = false` no longer sets the switch, and the lines without `=` are in `unknown_options()`.
+* **Bash completion**: the advanced and expert options are only given on request, with `print(Attribute::expert)`.
+
+The [changelog](CHANGELOG.md) has the full list.
 
 ## Howto
 
@@ -116,7 +149,7 @@ Options have an `Attribute`: they can be hidden in the auto-created help message
 ```C++
 auto string_option = op.add<Value<std::string>>("s", "string", "some string value");
 auto advanced_int  = op.add<Value<int>, Attribute::advanced>("i", "integer", "advanced integer value");
-auto hidden_bool   = op.add<Swtich, Attribute::hidden>("", "hidden", "hidden flag");
+auto hidden_bool   = op.add<Switch, Attribute::hidden>("", "hidden", "hidden flag");
 ```
 
 Now `cout << op.help()` (same as `cout << op`) will not show the hidden or advanced option, while `cout << op.help(Attribute::advanced)` will show the advanced option. The hidden one is never shown to the user.  

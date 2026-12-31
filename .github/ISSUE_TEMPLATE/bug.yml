@@ -1,0 +1,41 @@
+name: Bug
+description: popl does not work as expected
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version of popl
+      description: Value of `POPL_VERSION` in `popl.hpp`
+      placeholder: 1.4.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and compiler
+      placeholder: Debian 13, GCC 14, C++17
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: Program
+      description: The smallest program that shows the bug
+      render: cpp
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command line and output
+      description: The command, then what it prints. For a compilation error, the messages of the compiler.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
