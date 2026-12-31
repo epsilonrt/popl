@@ -1,0 +1,28 @@
+# Only the values that differ from the default. To run from the root of the
+# repository, with .github/scripts/build-docs: it gives the version and the folder.
+PROJECT_NAME           = popl
+PROJECT_BRIEF          = "Program options parser library"
+PROJECT_NUMBER         = $(POPL_VERSION)
+OUTPUT_DIRECTORY       = $(POPL_DOC_DIR)
+INPUT                  = README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md include/popl.hpp
+USE_MDFILE_AS_MAINPAGE = README.md
+FILE_PATTERNS          = *.md *.hpp
+STRIP_FROM_PATH        = .
+STRIP_FROM_INC_PATH    = include
+# The first sentence of a comment is its short description
+JAVADOC_AUTOBRIEF      = YES
+# Internal functions
+EXCLUDE_SYMBOLS        = popl::detail*
+BUILTIN_STL_SUPPORT    = YES
+# operator<<
+EXTRACT_STATIC         = YES
+SORT_MEMBER_DOCS       = NO
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+HTML_COLORSTYLE        = TOGGLE
+# The links of the README to its titles
+MARKDOWN_ID_STYLE      = GITHUB
+HAVE_DOT               = NO
+QUIET                  = YES
+WARN_AS_ERROR          = FAIL_ON_WARNINGS

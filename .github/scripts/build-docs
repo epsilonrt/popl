@@ -1,0 +1,10 @@
+#!/bin/bash
+# Build the documentation in outdir/html: build-docs outdir
+# Needs Doxygen 1.9.8 or later. Any warning is an error.
+set -euo pipefail
+export POPL_DOC_DIR; POPL_DOC_DIR=$(mkdir -p "$1" && cd "$1" && pwd)
+cd "$(dirname "$0")/../.."
+export POPL_VERSION; POPL_VERSION=$(sed -nE 's/^project\(popl VERSION ([0-9.]+) .*/\1/p' CMakeLists.txt)
+[ -n "$POPL_VERSION" ] || { echo "Error: no version in CMakeLists.txt" >&2; exit 1; }
+doxygen doc/Doxyfile
+echo "popl $POPL_VERSION: $POPL_DOC_DIR/html/index.html"

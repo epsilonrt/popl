@@ -18,6 +18,8 @@ cd build && ctest -C Debug --output-on-failure
 
 The warnings are errors. Your pull request is also tested on Linux, macOS and Windows, with GCC, Clang and MSVC.
 
+If you change the README or the comments of the header, also run `.github/scripts/check-readme`, which compiles the examples, and `.github/scripts/build-docs docs`, which needs Doxygen 1.9.8 or later. Any warning is an error.
+
 ## Pull requests
 
 Start from `master`, and target `master`. It holds the next version; the published versions are the tags `vX.Y.Z`.
@@ -30,4 +32,4 @@ Start from `master`, and target `master`. It holds the next version; the publish
 
 ## License
 
-Your contributions are published under the [MIT license](LICENSE) of popl.
+Your contributions are published under the [MIT license](https://github.com/epsilonrt/popl/blob/master/LICENSE) of popl.

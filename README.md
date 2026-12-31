@@ -2,9 +2,9 @@
 
 Program Options Parser Library
 
-[![Version](https://img.shields.io/github/v/tag/epsilonrt/popl?sort=semver&label=version)](CHANGELOG.md)
+[![Release](https://img.shields.io/github/v/release/epsilonrt/popl)](https://github.com/epsilonrt/popl/releases)
 [![CI](https://github.com/epsilonrt/popl/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/epsilonrt/popl/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/epsilonrt/popl)](LICENSE)
+[![License](https://img.shields.io/github/license/epsilonrt/popl)](https://github.com/epsilonrt/popl/blob/master/LICENSE)
 
 > This is a maintained fork of [badaix/popl](https://github.com/badaix/popl), written by Johannes Pohl and without changes since 2021. Bug reports and pull requests are [welcome here](CONTRIBUTING.md). If you use the original, see [how to move from 1.3.0](#from-130-to-140).
 
@@ -72,7 +72,7 @@ The packages named `popl` of Linux distributions and of Conan may still be the o
 Replace `popl.hpp`: your program compiles without change. Its behaviour changes where 1.3.0 was wrong. Check these points:
 
 * **Values now refused**, with an `invalid_option` exception: a negative number for an unsigned integer, a text that is not a boolean for `Value<bool>`, and `--name=` without a value.
-* **`Value<uint8_t>` and `Value<int8_t>`** read a number, no longer a character.
+* **8-bit integers**: `Value<uint8_t>` and `Value<int8_t>` read a number, no longer a character.
 * **Non-option arguments**: those after `--` are no longer duplicated, and `-` alone is one of them.
 * **Ini files**: `switch = false` no longer sets the switch, and the lines without `=` are in `unknown_options()`.
 * **Bash completion**: the advanced and expert options are only given on request, with `print(Attribute::expert)`.
