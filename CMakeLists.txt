@@ -12,7 +12,7 @@
 
 cmake_minimum_required(VERSION 3.10)
 
-project(popl VERSION 1.4.0 LANGUAGES CXX)
+project(popl VERSION 1.4.1 LANGUAGES CXX)
 
 # Not built when popl is a part of another project
 set(POPL_IS_TOP_LEVEL OFF)

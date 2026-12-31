@@ -3,7 +3,7 @@
     (  _ \ /  \(  _ \(  )
      ) __/(  O )) __// (_/\
     (__)   \__/(__)  \____/
-    version 1.4.0
+    version 1.4.1
     https://github.com/epsilonrt/popl
     (maintained fork of https://github.com/badaix/popl)
 
@@ -52,7 +52,7 @@ namespace popl
 {
 
 /// Version of popl
-#define POPL_VERSION "1.4.0"
+#define POPL_VERSION "1.4.1"
 
 
 /// Option's argument type

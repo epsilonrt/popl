@@ -1,10 +1,13 @@
 # Changes
 
-## Unreleased
+## 1.4.1
+
+Only the comments and the version number of `popl.hpp` change since 1.4.0.
 
 ### Added
 
 - The installed copy is found by `find_package(popl CONFIG)`, with the target `popl::popl`, and by pkg-config.
+- [Documentation](https://epsilonrt.github.io/popl/) of all the public functions.
 
 ## 1.4.0
 
