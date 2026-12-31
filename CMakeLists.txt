@@ -5,49 +5,54 @@
 
 # This file is part of popl (program options parser lib)
 # Copyright (C) 2015-2021 Johannes Pohl
+# Copyright (C) 2026 Pascal JEAN
 
 # This software may be modified and distributed under the terms
 # of the MIT license.  See the LICENSE file for details.
 
-cmake_minimum_required(VERSION 2.4) 
+cmake_minimum_required(VERSION 3.10)
 
-if (CMAKE_VERSION VERSION_LESS "3.1")
-    if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=gnu++11")
-    endif ()
-else ()
-    set (CMAKE_CXX_STANDARD 11)
-    set(CMAKE_CXX_EXTENSIONS OFF)
-    set(PROJECT_VERSION "1.3.0")
-endif ()
+project(popl VERSION 1.4.0 LANGUAGES CXX)
 
+# Not built when popl is a part of another project
+set(POPL_IS_TOP_LEVEL OFF)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  set(POPL_IS_TOP_LEVEL ON)
+endif()
+option(POPL_BUILD_EXAMPLE "Build the example of popl" ${POPL_IS_TOP_LEVEL})
+option(POPL_BUILD_TESTS "Build the tests of popl" ${POPL_IS_TOP_LEVEL})
 
-project(popl_example)
+include(GNUInstallDirs)
 
-set(PROJECT_DESCRIPTION "Header-only C++ program options parser library")
-set(PROJECT_URL "https://github.com/badaix/popl")
+# target_link_libraries(my_program popl::popl)
+add_library(popl INTERFACE)
+add_library(popl::popl ALIAS popl)
+target_include_directories(popl INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_compile_features(popl INTERFACE cxx_std_11)
 
-option(BUILD_EXAMPLE "Build example (build popl_example demo)" ON)
-option(BUILD_TESTS "Build tests" ON)
-
-
-if(NOT DEFINED CMAKE_INSTALL_INCLUDEDIR)
-    SET(CMAKE_INSTALL_INCLUDEDIR include CACHE
-        PATH "Output directory for header files")
+if(POPL_IS_TOP_LEVEL)
+  install(FILES include/popl.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 endif()
 
+if(POPL_BUILD_EXAMPLE OR POPL_BUILD_TESTS)
+  if(NOT CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 11)
+  endif()
+  set(CMAKE_CXX_EXTENSIONS OFF)
+  if(MSVC)
+    add_compile_options(/W4 /WX /EHsc /utf-8)
+  else()
+    add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
+  endif()
+endif()
 
-include_directories(
-	"include"
-)
+if(POPL_BUILD_EXAMPLE)
+  add_subdirectory(example)
+endif()
 
-install(FILES include/popl.hpp DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
-
-if (BUILD_EXAMPLE)
-add_subdirectory(example)
-endif (BUILD_EXAMPLE)
-
-if (BUILD_TESTS)
-add_subdirectory(test)
-endif (BUILD_TESTS)
-
+if(POPL_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(test)
+endif()
