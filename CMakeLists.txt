@@ -34,6 +34,24 @@ target_compile_features(popl INTERFACE cxx_std_11)
 
 if(POPL_IS_TOP_LEVEL)
   install(FILES include/popl.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+  # find_package(popl CONFIG). In share: nothing depends on the processor
+  include(CMakePackageConfigHelpers)
+  set(POPL_CMAKE_DIR ${CMAKE_INSTALL_DATADIR}/cmake/popl)
+  if(NOT CMAKE_VERSION VERSION_LESS 3.14)
+    set(POPL_ANY_ARCH ARCH_INDEPENDENT)
+  endif()
+  write_basic_package_version_file(${PROJECT_BINARY_DIR}/popl-config-version.cmake
+    COMPATIBILITY SameMajorVersion ${POPL_ANY_ARCH})
+  install(TARGETS popl EXPORT popl)
+  install(EXPORT popl NAMESPACE popl:: FILE popl-config.cmake DESTINATION ${POPL_CMAKE_DIR})
+  install(FILES ${PROJECT_BINARY_DIR}/popl-config-version.cmake DESTINATION ${POPL_CMAKE_DIR})
+
+  # pkg-config. A relative path, to follow cmake --install --prefix
+  file(RELATIVE_PATH POPL_PC_INCLUDEDIR
+    ${CMAKE_INSTALL_FULL_DATADIR}/pkgconfig ${CMAKE_INSTALL_FULL_INCLUDEDIR})
+  configure_file(popl.pc.in popl.pc @ONLY)
+  install(FILES ${PROJECT_BINARY_DIR}/popl.pc DESTINATION ${CMAKE_INSTALL_DATADIR}/pkgconfig)
 endif()
 
 if(POPL_BUILD_EXAMPLE OR POPL_BUILD_TESTS)

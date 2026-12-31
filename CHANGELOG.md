@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+### Added
+
+- The installed copy is found by `find_package(popl CONFIG)`, with the target `popl::popl`, and by pkg-config.
+
 ## 1.4.0
 
 First version of the fork of [epsilonrt](https://github.com/epsilonrt/popl). The programs written for 1.3.0 still compile; their behaviour changes where 1.3.0 was wrong.

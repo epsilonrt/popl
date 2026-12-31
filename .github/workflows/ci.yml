@@ -33,9 +33,31 @@ jobs:
       if: matrix.name == 'Windows MinGW'
       with:
         msystem: UCRT64
-        install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+        install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf
     - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug ${{ matrix.flags }}
       env:
         CXXFLAGS: ${{ matrix.cxxflags }}
     - run: cmake --build build --config Debug --parallel 3
     - run: ctest --test-dir build -C Debug --output-on-failure
+
+    - run: cmake --install build --config Debug --prefix install
+    - name: Use the installed copy, with find_package
+      run: |
+        cmake -S test/use -B build-installed ${{ matrix.flags }} -DCMAKE_PREFIX_PATH="$PWD/install"
+        cmake --build build-installed --config Debug
+        ctest --test-dir build-installed -C Debug --output-on-failure
+    - name: Use the installed copy, with pkg-config
+      if: matrix.name != 'Windows MSVC'
+      run: |
+        command -v pkg-config || brew install pkgconf
+        export PKG_CONFIG_PATH="$PWD/install/share/pkgconfig"
+        pkg-config --modversion popl
+        c++ -std=c++11 test/use/main.cpp $(pkg-config --cflags popl) -o use-pkg-config
+        ./use-pkg-config --number 5
+    - name: Use the sources, with add_subdirectory
+      run: |
+        cmake -S test/use -B build-subdirectory ${{ matrix.flags }} -DPOPL_FROM_SOURCE=ON
+        cmake --build build-subdirectory --config Debug
+        ctest --test-dir build-subdirectory -C Debug --output-on-failure
+        cmake --install build-subdirectory --config Debug --prefix install-subdirectory
+        [ -z "$(find install-subdirectory -type f 2>/dev/null)" ]
