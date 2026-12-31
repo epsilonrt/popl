@@ -27,8 +27,9 @@ jobs:
           - { name: Windows MinGW, os: windows-latest, shell: 'msys2 {0}', flags: -G Ninja }
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: msys2/setup-msys2@v2
+    - uses: actions/checkout@v7
+    # Not from GitHub, so pinned to a commit
+    - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
       if: matrix.name == 'Windows MinGW'
       with:
         msystem: UCRT64
