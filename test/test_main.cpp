@@ -389,7 +389,7 @@ TEST_CASE("help")
     op.add<Switch, Attribute::hidden>("", "a-very-long-hidden-option-name", "");
     op.add<Switch, Attribute::expert>("e", "expert", "");
     op.add<Switch>("h", "help", "produce help\nmessage");
-    op.add<Value<std::uint8_t>>("n", "", "number", 65);
+    op.add<Value<std::uint8_t>>("n", "", "number", std::uint8_t{65});
     op.add<Implicit<int>>("", "imp", "implicit", 5);
 
     REQUIRE(op.help() == "Allowed options:\n"
