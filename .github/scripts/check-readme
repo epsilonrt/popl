@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Check the C++ code of the README: check-readme
+
+The complete program must compile, and print what the README says. The other
+blocks must compile one after the other, as parts of the same function.
+"""
+import os, re, shlex, subprocess, sys, tempfile
+
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+readme = open(os.path.join(root, "README.md"), encoding="utf-8").read()
+blocks = re.findall(r"^```C\+\+\n(.*?)^```", readme, re.M | re.S)
+programs = [b for b in blocks if "int main(" in b]
+parts = [b for b in blocks if "int main(" not in b]
+call = re.search(r"A call to `popl (.*?)`.*?^```shell\n(.*?)^```", readme, re.M | re.S)
+if len(programs) != 1 or not parts or not call:
+    sys.exit("Error: the README no longer has the expected examples")
+
+# Each part is in a block inside the previous one: it can use its variables, or
+# declare them again
+code = '#include "popl.hpp"\nusing namespace std;\nusing namespace popl;\n'
+code += "int main(int argc, char** argv)\n"
+code += "".join("{\n" + b for b in parts) + "}\n" * len(parts)
+
+with tempfile.TemporaryDirectory() as tmp:
+    def build(name, source):
+        path = os.path.join(tmp, name)
+        with open(path + ".cpp", "w", encoding="utf-8") as f:
+            f.write(source)
+        command = [os.environ.get("CXX", "c++"), "-std=c++11", "-I", os.path.join(root, "include")]
+        if subprocess.run(command + [path + ".cpp", "-o", path]).returncode:
+            sys.exit(f"Error: the {name} of the README does not compile")
+        return path
+
+    build("parts", code)
+    program = build("program", programs[0])
+    output = subprocess.run([program] + shlex.split(call[1]), stdout=subprocess.PIPE, text=True, check=True).stdout
+    if output.strip() != call[2].strip():
+        sys.exit(f"Error: popl {call[1]} does not print what the README says, but:\n{output}")
+print(f"{len(parts)} parts and 1 program checked")

@@ -19,10 +19,14 @@
 /// run-clang-tidy-3.8.py -header-filter='.*'
 /// -checks='*,-misc-definitions-in-headers,-google-readability-braces-around-statements,-readability-braces-around-statements,-cppcoreguidelines-pro-bounds-pointer-arithmetic,-google-build-using-namespace,-google-build-using-namespace'
 
+/// @file
+/// The whole library: include this file, nothing else is needed.
+
 #ifndef POPL_HPP
 #define POPL_HPP
 
 #ifndef NOMINMAX
+/// Without it, windows.h defines macros named min and max
 #define NOMINMAX
 #endif // NOMINMAX
 
@@ -43,57 +47,41 @@
 #include <vector>
 
 
+/// Program options parser library
 namespace popl
 {
 
+/// Version of popl
 #define POPL_VERSION "1.4.0"
 
 
 /// Option's argument type
-/**
- * Switch has "no" argument
- * Value has "required" argument
- * Implicit has "optional" argument
- */
 enum class Argument
 {
-    no = 0,   // option never takes an argument
-    required, // option always requires an argument
-    optional  // option may take an argument
+    no = 0,   ///< the option never takes an argument, like Switch
+    required, ///< the option always requires an argument, like Value
+    optional  ///< the option may take an argument, like Implicit
 };
 
 
 /// Option's attribute
-/**
- * inactive: Option is not set and will not be parsed
- * hidden:   Option is active, but will not show up in the help message
- * required: Option must be set on the command line. Otherwise an exception will be thrown
- * optional: Option must not be set. Default attribute.
- * advanced: Option is advanced and will only show up in the advanced help message
- * expert:   Option is expert and will only show up in the expert help message
- */
 enum class Attribute
 {
-    inactive = 0,
-    hidden = 1,
-    required = 2,
-    optional = 3,
-    advanced = 4,
-    expert = 5
+    inactive = 0, ///< the option is not parsed: it is handled as an unknown option
+    hidden = 1,   ///< the option is active, but does not show up in the help message
+    required = 2, ///< the option must be set on the command line, otherwise parse() throws an invalid_option exception
+    optional = 3, ///< the option may be omitted. Default attribute.
+    advanced = 4, ///< the option only shows up in the advanced and expert help messages
+    expert = 5    ///< the option only shows up in the expert help message
 };
 
 
 /// Option name type. Used in invalid_option exception.
-/**
- * unspecified: not specified
- * short_name:  The option's short name
- * long_name:   The option's long name
- */
 enum class OptionName
 {
-    unspecified,
-    short_name,
-    long_name
+    unspecified, ///< not specified
+    short_name,  ///< the option's short name
+    long_name    ///< the option's long name
 };
 
 
@@ -222,8 +210,7 @@ inline bool read_bool(std::string str, bool& value)
 
 /// Abstract Base class for Options
 /**
- * Base class for Options
- * holds just configuration data, no runtime data.
+ * Holds just configuration data, no runtime data.
  * Option is not bound to a special type "T"
  */
 class Option
@@ -246,10 +233,10 @@ public:
     /// default move constructor
     Option(Option&&) = default;
 
-    /// default assignement operator
+    /// default assignment operator
     Option& operator=(const Option&) = default;
 
-    /// default move assignement operator
+    /// default move assignment operator
     Option& operator=(Option&&) = default;
 
     /// Get the Option's short name
@@ -262,7 +249,7 @@ public:
 
     /// Get the Option's long or short name
     /// @param what_name the option's name to return
-    /// @param what_hyphen preced the returned name with (double-)hypen
+    /// @param with_hypen precede the returned name with a (double-)hyphen
     /// @return the requested name of the Option. Empty string if not defined.
     std::string name(OptionName what_name, bool with_hypen = false) const;
 
@@ -312,30 +299,29 @@ protected:
     /// Clear the internal data structure
     virtual void clear() = 0;
 
-    std::string short_name_;
-    std::string long_name_;
-    std::string description_;
-    Attribute attribute_;
+    std::string short_name_;  ///< empty, or one character
+    std::string long_name_;   ///< may be empty
+    std::string description_; ///< shown in the help message
+    Attribute attribute_;     ///< Attribute::optional by default
 };
 
 
 
 /// Value option with optional default value
 /**
- * Value option with optional default value
  * If set, it requires an argument
  */
 template <class T>
 class Value : public Option
 {
 public:
-    /// Construct an Value Option
+    /// Construct a Value Option
     /// @param short_name the option's short name. Must be empty or one character.
     /// @param long_name the option's long name. Can be empty.
     /// @param description the Option's description that will be shown in the help message
     Value(const std::string& short_name, const std::string& long_name, const std::string& description);
 
-    /// Construct an Value Option
+    /// Construct a Value Option
     /// @param short_name the option's short name. Must be empty or one character.
     /// @param long_name the option's long name. Can be empty.
     /// @param description the Option's description that will be shown in the help message
@@ -343,26 +329,32 @@ public:
     /// @param assign_to pointer to a variable to assign the parsed command line value to
     Value(const std::string& short_name, const std::string& long_name, const std::string& description, const T& default_val, T* assign_to = nullptr);
 
+    /// Check how often the Option is set
+    /// @return the number of values
     size_t count() const override;
+
+    /// Check if the Option is set. A default value does not count.
+    /// @return true if set at least once
     bool is_set() const override;
 
     /// Assign the last parsed command line value to "var"
-    /// @param var pointer to the variable where is value is written to
+    /// @param var pointer to the variable the value is written to. It must exist as long as the Option.
     void assign_to(T* var);
 
-    /// Manually set the Option's value. Deletes current value(s)
+    /// Manually set the Option's value. Deletes the current values.
     /// @param value the new value of the option
     void set_value(const T& value);
 
-    /// Get the Option's value. Will throw if option at index idx is not available
+    /// Get the Option's value, or its default value if it is not set.
+    /// Throws std::out_of_range if there is none at index idx
     /// @param idx the zero based index of the value (if set multiple times)
     /// @return the Option's value at index "idx"
     T value(size_t idx = 0) const;
 
-    /// Get the Option's value, return default_value if not set.
-    /// @param default_value return value if value is not set
+    /// Get the Option's value, or a default value if there is none at index idx
+    /// @param default_value returned if the Option has no default value of its own
     /// @param idx the zero based index of the value (if set multiple times)
-    /// @return the Option's value at index "idx" or the default value or default_value
+    /// @return the Option's value at index "idx", or else its default value, or else default_value
     T value_or(const T& default_value, size_t idx = 0) const;
 
     /// Set the Option's default value
@@ -373,31 +365,46 @@ public:
     /// @return true if the Option has a default value
     bool has_default() const;
 
-    /// Get the Option's default value. Will throw if no default is set.
+    /// Get the Option's default value. Throws std::runtime_error if there is none.
     /// @return the Option's default value
     T get_default() const;
+
+    /// Write the Option's default value
+    /// @param out stream to write the default value to
+    /// @return true if a default value is available, false if not
     bool get_default(std::ostream& out) const override;
 
+    /// Get the Option's argument type
+    /// @return Argument::required
     Argument argument_type() const override;
 
 protected:
+    /// Convert the text given on the command line, and add it to the values.
+    /// Throws invalid_option if it is missing or not valid for T
+    /// @param what_name short or long option name
+    /// @param value the text
     void parse(OptionName what_name, const char* value) override;
-    std::unique_ptr<T> default_;
+    std::unique_ptr<T> default_; ///< default value, nullptr if there is none
 
+    /// Copy the last value, or the default value, to the variable given to assign_to()
     virtual void update_reference();
+
+    /// Add a value to the previous ones
+    /// @param value the new value
     virtual void add_value(const T& value);
+
+    /// Delete the values. The default value is kept.
     void clear() override;
 
-    T* assign_to_;
-    std::vector<T> values_;
+    T* assign_to_;          ///< variable given to assign_to(), or nullptr
+    std::vector<T> values_; ///< the values, in the order of the command line
 };
 
 
 
 /// Value option with implicit default value
 /**
- * Value option with implicit default value
- * If set, an argument is optional
+ * If set, an argument is optional:
  * -without argument it carries the implicit default value
  * -with argument it carries the explicit value
  * The argument is part of the same command line argument: "-i5" or "--int=5". In "-i 5" or
@@ -407,11 +414,22 @@ template <class T>
 class Implicit : public Value<T>
 {
 public:
+    /// Construct an Implicit Option
+    /// @param short_name the option's short name. Must be empty or one character.
+    /// @param long_name the option's long name. Can be empty.
+    /// @param description the Option's description that will be shown in the help message
+    /// @param implicit_val the value of the option without argument. It is also its default value.
+    /// @param assign_to pointer to a variable to assign the parsed command line value to
     Implicit(const std::string& short_name, const std::string& long_name, const std::string& description, const T& implicit_val, T* assign_to = nullptr);
 
+    /// Get the Option's argument type
+    /// @return Argument::optional
     Argument argument_type() const override;
 
 protected:
+    /// Add the value given on the command line, or the implicit value if there is none
+    /// @param what_name short or long option name
+    /// @param value the text, may be empty
     void parse(OptionName what_name, const char* value) override;
 };
 
@@ -419,30 +437,44 @@ protected:
 
 /// Value option without value
 /**
- * Value option without value
  * Does not require an argument
  * Can be either set or not set
  */
 class Switch : public Value<bool>
 {
 public:
+    /// Construct a Switch Option
+    /// @param short_name the option's short name. Must be empty or one character.
+    /// @param long_name the option's long name. Can be empty.
+    /// @param description the Option's description that will be shown in the help message
+    /// @param assign_to pointer to a variable that is true if the option is set, false if not
     Switch(const std::string& short_name, const std::string& long_name, const std::string& description, bool* assign_to = nullptr);
 
+    /// A Switch is always false by default
     void set_default(const bool& value) = delete;
+
+    /// Get the Option's argument type
+    /// @return Argument::no
     Argument argument_type() const override;
 
 protected:
+    /// Set the switch
+    /// @param what_name not used
+    /// @param value not used
     void parse(OptionName what_name, const char* value) override;
+
+    /// Set the switch, unless the value given in the ini file is false
+    /// @param value the text after the '='
     void parse_ini(const char* value) override;
 };
 
 
 
+/// Shared pointer to an Option of any type
 using Option_ptr = std::shared_ptr<Option>;
 
 /// OptionParser manages all Options
 /**
- * OptionParser manages all Options
  * Add Options (Option_Type = Value<T>, Implicit<T> or Switch) with "add<Option_Type>(option params)"
  * Call "parse(argc, argv)" to trigger parsing of the options and to
  * fill "non_option_args" and "unknown_options"
@@ -457,27 +489,34 @@ public:
     /// Destructor
     virtual ~OptionParser() = default;
 
-    /// Add an Option e.g. 'add<Value<int>>("i", "int", "description for the -i option")'
-    /// @param T the option type (Value, Switch, Implicit)
-    /// @param attribute the Option's attribute (inactive, hidden, required, optional, ...)
-    /// @param Ts the Option's parameter
+    /// Add an Option, for example `add<Value<int>>("i", "int", "description for the -i option")`.
+    /// Throws std::invalid_argument if another Option already has one of its names
+    /// @tparam T the option type (Value, Switch, Implicit)
+    /// @tparam attribute the Option's attribute (inactive, hidden, required, optional, ...)
+    /// @tparam Ts the types of the parameters
+    /// @param params the parameters of the constructor of T
+    /// @return the new Option
     template <typename T, Attribute attribute, typename... Ts>
     std::shared_ptr<T> add(Ts&&... params);
 
-    /// Add an Option e.g. 'add<Value<int>>("i", "int", "description for the -i option")'
-    /// @param T the option type (Value, Switch, Implicit)
-    /// @param Ts the Option's parameter
+    /// Add an Option, for example `add<Value<int>>("i", "int", "description for the -i option")`.
+    /// Throws std::invalid_argument if another Option already has one of its names
+    /// @tparam T the option type (Value, Switch, Implicit)
+    /// @tparam Ts the types of the parameters
+    /// @param params the parameters of the constructor of T
+    /// @return the new Option
     template <typename T, typename... Ts>
     std::shared_ptr<T> add(Ts&&... params);
 
-    /// Parse an ini file into the added Options
+    /// Parse an ini file into the added Options.
     /// The keys without option, and the lines without '=', are added to unknown_options()
     /// @param ini_filename full path of the ini file
     /// @return false if the file cannot be read
     bool parse(const std::string& ini_filename);
 
-    /// Parse the command line into the added Options
+    /// Parse the command line into the added Options.
     /// The previous results are kept, see reset()
+    /// Throws invalid_option if an argument is wrong or missing, or if a required Option is not set
     /// @param argc command line argument count
     /// @param argv command line arguments
     /// @param start_index index of the first argument to parse
@@ -504,19 +543,19 @@ public:
     /// @return the description as given during construction
     std::string description() const;
 
-    /// Get all options that where added with "add"
+    /// Get all options that were added with "add"
     /// @return a vector of the contained Options
     const std::vector<Option_ptr>& options() const;
 
-    /// Get command line arguments without option
+    /// Get command line arguments without option.
     /// e.g. "-i 5 hello" => hello
     /// e.g. "-i 5 -- from here non option args" => "from", "here", "non", "option", "args"
-    /// @return vector to "stand-alone" command line arguments
+    /// @return vector of the "stand-alone" command line arguments
     const std::vector<std::string>& non_option_args() const;
 
-    /// Get unknown command options
+    /// Get unknown command options.
     /// e.g. '--some_unknown_option="hello"'
-    /// @return vector to "stand-alone" command line arguments
+    /// @return vector of the unknown options
     const std::vector<std::string>& unknown_options() const;
 
     /// Check if an Option is set by its long name
@@ -529,27 +568,43 @@ public:
     /// @return true if set at least once, false if not or if there is no such option
     bool is_set(char short_name) const;
 
-    /// Get an Option by it's long name
-    /// @param the Option's long name
-    /// @return a pointer of type "Value, Switch, Implicit" to the Option. Throws std::invalid_argument if there is none
+    /// Get an Option by its long name.
+    /// Throws std::invalid_argument if there is none, or if it has another type
+    /// @tparam T the option type (Value, Switch, Implicit)
+    /// @param long_name the Option's long name
+    /// @return the Option
     template <typename T>
     std::shared_ptr<T> get_option(const std::string& long_name) const;
 
-    /// Get an Option by it's short name
-    /// @param the Option's short name
-    /// @return a pointer of type "Value, Switch, Implicit" to the Option. Throws std::invalid_argument if there is none
+    /// Get an Option by its short name.
+    /// Throws std::invalid_argument if there is none, or if it has another type
+    /// @tparam T the option type (Value, Switch, Implicit)
+    /// @param short_name the Option's short name
+    /// @return the Option
     template <typename T>
     std::shared_ptr<T> get_option(char short_name) const;
 
 protected:
-    std::vector<Option_ptr> options_;
-    std::string description_;
-    std::vector<std::string> non_option_args_;
-    std::vector<std::string> unknown_options_;
-    bool strict_ = false;
+    std::vector<Option_ptr> options_;          ///< see options()
+    std::string description_;                  ///< see description()
+    std::vector<std::string> non_option_args_; ///< see non_option_args()
+    std::vector<std::string> unknown_options_; ///< see unknown_options()
+    bool strict_ = false;                      ///< see set_strict()
 
+    /// Add an argument to unknown_options(), or throw invalid_option in strict mode
+    /// @param arg the argument to add
+    /// @param name the name of the unknown option, for the exception
+    /// @param what_name short or long option name
     void add_unknown(const std::string& arg, const std::string& name, OptionName what_name);
+
+    /// Find an Option by its long name
+    /// @param long_name the Option's long name
+    /// @return the Option, nullptr if there is none
     Option_ptr find_option(const std::string& long_name) const;
+
+    /// Find an Option by its short name
+    /// @param short_name the Option's short name
+    /// @return the Option, nullptr if there is none
     Option_ptr find_option(char short_name) const;
 };
 
@@ -562,40 +617,59 @@ protected:
 class invalid_option : public std::invalid_argument
 {
 public:
+    /// Reason of the exception
     enum class Error
     {
-        missing_argument,
-        invalid_argument,
-        too_many_arguments,
-        missing_option,
-        unknown_option
+        missing_argument,   ///< the option requires an argument
+        invalid_argument,   ///< the argument is not valid for the type of the option
+        too_many_arguments, ///< the argument holds several values
+        missing_option,     ///< an option with the attribute "required" is not set
+        unknown_option      ///< there is no such option, see OptionParser::set_strict
     };
 
+    /// Constructor
+    /// @param option the wrong option, nullptr if it is unknown
+    /// @param error the reason
+    /// @param what_name short or long option name
+    /// @param value the wrong argument, or the name of the unknown option
+    /// @param text the message returned by what()
     invalid_option(const Option* option, invalid_option::Error error, OptionName what_name, std::string value, const std::string& text)
         : std::invalid_argument(text.c_str()), option_(option), error_(error), what_name_(what_name), value_(std::move(value))
     {
     }
 
+    /// Constructor, without name nor value
+    /// @param option the wrong option, nullptr if it is unknown
+    /// @param error the reason
+    /// @param text the message returned by what()
     invalid_option(const Option* option, invalid_option::Error error, const std::string& text)
         : invalid_option(option, error, OptionName::unspecified, "", text)
     {
     }
 
+    /// Get the wrong option
+    /// @return the option, nullptr if it is unknown
     const Option* option() const
     {
         return option_;
     }
 
+    /// Get the reason of the exception
+    /// @return the reason
     Error error() const
     {
         return error_;
     }
 
+    /// Get the kind of name used on the command line
+    /// @return short or long name, or OptionName::unspecified
     OptionName what_name() const
     {
         return what_name_;
     }
 
+    /// Get the wrong text
+    /// @return the wrong argument, or the name of the unknown option. May be empty.
     std::string value() const
     {
         return value_;
@@ -632,7 +706,7 @@ public:
     virtual std::string print(const Attribute& max_attribute = Attribute::optional) const = 0;
 
 protected:
-    const OptionParser* option_parser_;
+    const OptionParser* option_parser_; ///< the OptionParser to describe
 };
 
 
@@ -645,6 +719,8 @@ protected:
 class ConsoleOptionPrinter : public OptionPrinter
 {
 public:
+    /// Constructor
+    /// @param option_parser the OptionParser to create the help message from
     explicit ConsoleOptionPrinter(const OptionParser* option_parser);
     ~ConsoleOptionPrinter() override = default;
 
@@ -663,6 +739,8 @@ private:
 class GroffOptionPrinter : public OptionPrinter
 {
 public:
+    /// Constructor
+    /// @param option_parser the OptionParser to create the help message from
     explicit GroffOptionPrinter(const OptionParser* option_parser);
     ~GroffOptionPrinter() override = default;
 
@@ -682,6 +760,9 @@ private:
 class BashCompletionOptionPrinter : public OptionPrinter
 {
 public:
+    /// Constructor
+    /// @param option_parser the OptionParser to create the script from
+    /// @param program_name the program to complete
     BashCompletionOptionPrinter(const OptionParser* option_parser, std::string program_name);
     ~BashCompletionOptionPrinter() override = default;
 
@@ -692,6 +773,8 @@ private:
 };
 
 
+
+/// @cond implementation
 
 /// Option implementation /////////////////////////////////
 
@@ -1568,6 +1651,13 @@ complete -F )";
 
 
 
+/// @endcond
+
+
+/// Write the help message of an OptionParser, the same as help()
+/// @param out the stream to write to
+/// @param op the OptionParser
+/// @return the stream
 static inline std::ostream& operator<<(std::ostream& out, const OptionParser& op)
 {
     return out << op.help();

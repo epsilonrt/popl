@@ -1,0 +1,30 @@
+name: Documentation
+
+# Only builds and checks. The pages are published by the release of a version.
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Documentation
+    # Not ubuntu-latest: another version of Doxygen can have other warnings
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+    - name: Check the examples of the README
+      run: .github/scripts/check-readme
+    - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends doxygen
+    - name: Build the documentation
+      run: .github/scripts/build-docs docs
+    # In the format of GitHub Pages. Also to look at the pages of a pull request
+    - uses: actions/upload-pages-artifact@v5
+      with:
+        path: docs/html
+        retention-days: 7
